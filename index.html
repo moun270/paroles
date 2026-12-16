@@ -7,12 +7,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Paroles">
-<meta name="theme-color" content="#0E0F13">
+<meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <title>Paroles + Traduction</title>
 <style>
-  :root { --bg:#0E0F13; --ink:#F4F4F6; --dim:#8A8D98; --accent:#1ED760; --card:#1A1C22; --line:#2A2D35;
+  :root { --bg:#000; --ink:#F5F5F5; --dim:#7A7A7A; --accent:#1ED760; --card:#111; --line:#1F1F1F;
     --top: max(env(safe-area-inset-top), 12px); }
   html.standalone { --top: max(env(safe-area-inset-top), 54px); }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -26,12 +26,12 @@
   #meta { flex:1; min-width:0; }
   #title { font-size:17px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #artist { font-size:14px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .tags { margin-top:4px; display:flex; gap:6px; }
-  .tag { font-size:12px; font-weight:700; border-radius:6px; padding:2px 6px; }
-  .tag:empty { display:none; }
-  #badge { color:var(--bg); background:var(--accent); }
-  #paused { color:var(--ink); background:var(--line); }
-  .icon-btn { flex:none; width:40px; height:40px; border-radius:20px; border:0; background:var(--card); color:var(--ink); font-size:17px; }
+  #paused { font-size:13px; color:var(--dim); margin-top:2px; }
+  #paused:empty { display:none; }
+  .icon-btn { flex:none; width:36px; height:36px; border-radius:18px; border:0; background:none; color:var(--dim); font-size:16px; font-weight:600;
+    display:flex; align-items:center; justify-content:center; padding:0; }
+  .icon-btn svg { width:22px; height:22px; }
+  body.hide-tr #btnTr { color:var(--ink); }
   main { flex:1; overflow-y:auto; padding:25vh 20px 45vh; -webkit-overflow-scrolling:touch; }
   .line { padding:10px 8px; margin:0 -8px; border-radius:12px; transition:opacity .3s, background .2s; opacity:.4; }
   .line.past { opacity:.3; }
@@ -44,18 +44,21 @@
   body.hide-tr main .tr { display:none; }
   .note { padding:8px 12px; margin:0 0 16px; border-radius:10px; background:var(--card); color:var(--dim); font-size:14px; }
   #status { text-align:center; color:var(--dim); font-size:17px; padding:0 30px; }
-  #follow { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(env(safe-area-inset-bottom) + 76px); z-index:3;
-    border:0; border-radius:20px; padding:10px 16px; background:var(--accent); color:#000; font-weight:700; font-size:15px; display:none; }
+  #follow { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(env(safe-area-inset-bottom) + 84px); z-index:3; white-space:nowrap;
+    border:0; border-radius:18px; padding:9px 16px; background:rgba(255,255,255,.14); -webkit-backdrop-filter:blur(20px); backdrop-filter:blur(20px);
+    color:var(--ink); font-weight:600; font-size:14px; display:none; }
   #follow.show { display:block; }
   footer { padding:8px 16px calc(env(safe-area-inset-bottom) + 8px); display:flex; gap:10px; justify-content:center; align-items:center; color:var(--dim); font-size:13px; background:var(--bg); }
-  footer .sm { border:0; background:var(--card); color:var(--ink); border-radius:18px; height:36px; padding:0 12px; font-size:14px; }
-  #playBtn { width:52px; height:52px; border-radius:26px; border:0; background:var(--ink); color:var(--bg); font-size:20px; }
-  #offsetLbl { min-width:56px; text-align:center; }
+  #playBtn { width:56px; height:56px; border-radius:28px; border:0; background:var(--ink); color:#000; display:flex; align-items:center; justify-content:center; padding:0; }
+  #playBtn svg { width:22px; height:22px; }
+  .sync { display:flex; align-items:center; gap:10px; margin-top:8px; }
+  .sync button { border:0; background:var(--card); color:var(--ink); border-radius:18px; height:36px; padding:0 14px; font-size:15px; }
+  #offsetLbl { color:var(--ink); min-width:60px; text-align:center; }
 
   /* Feuille d'étude */
   #sheetBg { position:fixed; inset:0; background:#000a; z-index:6; display:none; }
   #sheetBg.open { display:block; }
-  #sheet { position:absolute; left:0; right:0; bottom:0; max-height:85%; overflow-y:auto; background:#16181D; border-radius:20px 20px 0 0;
+  #sheet { position:absolute; left:0; right:0; bottom:0; max-height:85%; overflow-y:auto; background:#0A0A0A; border-top:1px solid var(--line); border-radius:20px 20px 0 0;
     padding:20px 20px calc(env(safe-area-inset-bottom) + 20px); }
   #sheet .s-orig { font-size:24px; font-weight:700; line-height:1.3; padding-right:40px; }
   #sheet .s-tr { font-size:18px; color:var(--accent); margin-top:8px; line-height:1.35; }
@@ -97,20 +100,18 @@
   <div id="meta">
     <div id="title">Paroles + Traduction</div>
     <div id="artist">Lance une musique sur Spotify</div>
-    <div class="tags"><span class="tag" id="badge"></span><span class="tag" id="paused"></span></div>
+    <div id="paused"></div><span id="badge" hidden></span>
   </div>
   <button class="icon-btn" id="btnTr" aria-label="Afficher ou masquer la traduction">Aa</button>
-  <button class="icon-btn" id="btnBook" aria-label="Mon carnet">★</button>
-  <button class="icon-btn" id="btnSettings" aria-label="Réglages">⚙︎</button>
+  <button class="icon-btn" id="btnBook" aria-label="Mon carnet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 3.5h12v17l-6-4.2-6 4.2z"/></svg></button>
+  <button class="icon-btn" id="btnSettings" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
 </header>
 
 <main id="lyrics"><div id="status">Chargement…</div></main>
-<button id="follow">↓ Revenir à la musique</button>
+<button id="follow">Revenir à la musique</button>
 
 <footer>
-  <button class="sm" id="minus" aria-label="Paroles plus tôt">−0,5 s</button>
-  <button id="playBtn" aria-label="Lecture ou pause">⏸</button>
-  <button class="sm" id="plus" aria-label="Paroles plus tard">+0,5 s</button>
+  <button id="playBtn" aria-label="Lecture ou pause"></button>
 </footer>
 
 <div id="sheetBg"><div id="sheet">
@@ -118,9 +119,9 @@
   <div class="s-orig" id="sOrig"></div>
   <div class="s-tr" id="sTr"></div>
   <div class="row">
-    <button class="act main" id="sReplay">▶︎ Réécouter</button>
-    <button class="act" id="sSpeak">🔊 Prononcer</button>
-    <button class="act" id="sSave">★ Garder la ligne</button>
+    <button class="act main" id="sReplay">Réécouter</button>
+    <button class="act" id="sSpeak">Prononcer</button>
+    <button class="act" id="sSave">Garder la ligne</button>
   </div>
   <div class="label">Touche un mot pour le traduire</div>
   <div class="chips" id="sWords"></div>
@@ -129,8 +130,8 @@
     <div class="wt" id="wTr"></div>
     <div class="pos" id="wPos"></div>
     <div class="row">
-      <button class="act" id="wSpeak">🔊 Prononcer</button>
-      <button class="act" id="wSave">★ Garder le mot</button>
+      <button class="act" id="wSpeak">Prononcer</button>
+      <button class="act" id="wSave">Garder le mot</button>
     </div>
   </div>
 </div></div>
@@ -150,7 +151,11 @@
   <button class="big primary" id="btnLogin">Se connecter à Spotify</button>
   <button class="big secondary" id="btnLogout">Se déconnecter</button>
   <p style="margin-top:24px">Anglais → traduit en français. Français → traduit en anglais. Autre langue → traduit en anglais.</p>
-  <p>Touche une ligne pour l'étudier : traduction mot à mot, prononciation, réécoute, et ★ pour la garder dans ton carnet.</p>
+  <p>Touche une ligne pour l'étudier : traduction mot à mot, prononciation, réécoute, et « Garder » pour l'ajouter à ton carnet.</p>
+  <h2 style="font-size:20px;margin-top:28px">Synchronisation</h2>
+  <p>Si les paroles arrivent en avance ou en retard sur la voix (rare), décale-les ici.</p>
+  <div class="sync"><button id="minus">Plus tôt</button><span id="offsetLbl">0 s</span><button id="plus">Plus tard</button></div>
+  <p style="margin-top:28px;font-size:13px">Version 3</p>
 </section>
 
 <script>
@@ -333,8 +338,10 @@ function setHeader(it) {
   $("#badge").textContent = "";
 }
 function showPlaying() {
-  $("#paused").textContent = state.track && !state.playing ? "⏸ En pause" : "";
-  $("#playBtn").textContent = state.playing ? "⏸" : "▶︎";
+  $("#paused").textContent = state.track && !state.playing ? "En pause" : "";
+  $("#playBtn").innerHTML = state.playing
+    ? '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 4.8v14.4a1 1 0 0 0 1.5.86l11.2-7.2a1 1 0 0 0 0-1.72L9.5 3.94A1 1 0 0 0 8 4.8z"/></svg>';
   $("#lyrics").classList.toggle("free", !state.playing || !state.follow);
 }
 async function loadTrack(it) {
@@ -446,7 +453,7 @@ function openSheet(i) {
   const words = [...new Set(L.text.split(/\s+/).map(w => w.replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu, "")).filter(Boolean))];
   $("#sWords").innerHTML = words.map(w => `<button class="chip" data-w="${esc(w)}">${esc(w)}</button>`).join("");
   $("#wordBox").classList.remove("show");
-  $("#sSave").textContent = "★ Garder la ligne";
+  $("#sSave").textContent = "Garder la ligne";
   $("#sheetBg").classList.add("open");
 }
 function closeSheet() { $("#sheetBg").classList.remove("open"); speechSynthesis?.cancel?.(); }
@@ -454,7 +461,7 @@ async function showWord(w, btn) {
   document.querySelectorAll(".chip").forEach(c => c.classList.toggle("sel", c === btn));
   sheet.word = w; sheet.wordTr = "";
   $("#wWord").textContent = w; $("#wTr").textContent = "…"; $("#wPos").textContent = "";
-  $("#wSave").textContent = "★ Garder le mot";
+  $("#wSave").textContent = "Garder le mot";
   $("#wordBox").classList.add("show");
   try {
     const res = await google(w.toLowerCase(), state.from.toLowerCase(), state.to.toLowerCase(), true);
@@ -473,8 +480,8 @@ $("#sheetClose").onclick = closeSheet;
 $("#sReplay").onclick = () => replayLine(sheet.i);
 $("#sSpeak").onclick = () => speak(state.lines[sheet.i]?.text || "", speechLang(state.from));
 $("#wSpeak").onclick = () => sheet.word && speak(sheet.word, speechLang(state.from));
-$("#sSave").onclick = () => { const L = state.lines[sheet.i]; if (L) { addToBook(L.text, L.tr); $("#sSave").textContent = "✓ Gardée"; } };
-$("#wSave").onclick = () => { if (sheet.word) { addToBook(sheet.word, sheet.wordTr); $("#wSave").textContent = "✓ Gardé"; } };
+$("#sSave").onclick = () => { const L = state.lines[sheet.i]; if (L) { addToBook(L.text, L.tr); $("#sSave").textContent = "Gardée ✓"; } };
+$("#wSave").onclick = () => { if (sheet.word) { addToBook(sheet.word, sheet.wordTr); $("#wSave").textContent = "Gardé ✓"; } };
 
 /* ---------- Carnet ---------- */
 function getBook() { try { return JSON.parse(LS.book || "[]"); } catch { return []; } }
@@ -490,7 +497,7 @@ function renderBook() {
       <div class="f">${esc(x.front)}</div><div class="b">${esc(x.back)}</div>
       ${x.song ? `<div class="src">${esc(x.song)}</div>` : ""}
       <button class="del" data-i="${i}" aria-label="Supprimer">✕</button></div>`).join("")
-    : `<p>Ton carnet est vide. Touche une ligne des paroles, puis ★ pour garder une ligne ou un mot.</p>`;
+    : `<p>Ton carnet est vide. Touche une ligne des paroles, puis « Garder ».</p>`;
 }
 $("#bookList").addEventListener("click", e => {
   const d = e.target.closest(".del");
@@ -499,7 +506,8 @@ $("#bookList").addEventListener("click", e => {
 });
 
 /* ---------- Boutons ---------- */
-function shiftOffset(d) { offset += d; LS.offset = offset; state.active = -2; $("#minus").title = $("#plus").title = "Décalage " + offset / 1000 + " s"; }
+function shiftOffset(d) { offset += d; LS.offset = offset; state.active = -2; showOffset(); }
+function showOffset() { $("#offsetLbl").textContent = (offset > 0 ? "+" : "") + (offset / 1000).toLocaleString("fr-FR") + " s"; }
 $("#minus").onclick = () => shiftOffset(-500);
 $("#plus").onclick = () => shiftOffset(500);
 $("#playBtn").onclick = togglePlay;
@@ -519,6 +527,7 @@ async function keepAwake() { try { if ("wakeLock" in navigator && !wakeLock) { w
   $("#redirectUri").textContent = REDIRECT;
   $("#clientId").value = LS.clientId || "";
   if (LS.hideTr) document.body.classList.add("hide-tr");
+  showOffset(); showPlaying();
   try { await handleRedirect(); } catch (e) { alert(e.message); }
   if (!LS.refresh && !LS.access) $("#settings").classList.add("open");
   keepAwake();
