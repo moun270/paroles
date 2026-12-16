@@ -155,7 +155,7 @@
   <h2 style="font-size:20px;margin-top:28px">Synchronisation</h2>
   <p>Si les paroles arrivent en avance ou en retard sur la voix (rare), décale-les ici.</p>
   <div class="sync"><button id="minus">Plus tôt</button><span id="offsetLbl">0 s</span><button id="plus">Plus tard</button></div>
-  <p style="margin-top:28px;font-size:13px">Version 3</p>
+  <p style="margin-top:28px;font-size:13px">Version 4 · Traduction : <span id="provider"></span></p>
 </section>
 
 <script>
@@ -283,11 +283,16 @@ async function google(text, sl, tl, dict = false) {
   const j = await r.json();
   return { text: (j[0] || []).map(s => s[0]).join(""), dict: dict ? j[1] : null, detected: j[2] };
 }
-async function myMemory(line, sl, tl) {
-  const r = await fetch("https://api.mymemory.translated.net/get?" + new URLSearchParams({ q: line, langpair: `${sl === "auto" ? "en" : sl}|${tl}` }));
+async function myMemoryFull(text, sl, tl) {
+  const r = await fetch("https://api.mymemory.translated.net/get?" + new URLSearchParams({ q: text, langpair: `${sl === "auto" ? "en" : sl}|${tl}` }));
+  if (!r.ok) throw new Error("MyMemory " + r.status);
   const j = await r.json();
-  return j.responseData?.translatedText || "";
+  if (j.quotaFinished || (j.responseStatus && +j.responseStatus !== 200)) throw new Error("MyMemory : " + (j.responseDetails || "quota atteint"));
+  return j;
 }
+async function myMemory(line, sl, tl) { return (await myMemoryFull(line, sl, tl)).responseData?.translatedText || ""; }
+let lastProvider = LS.lastProvider || "—", lastError = "";
+function noteProvider(name, err) { lastProvider = name; LS.lastProvider = name; if (err) lastError = err; }
 // Traduit chaque ligne une seule fois (les refrains répétés ne coûtent rien).
 async function translateLines(lines, sl, tl) {
   const uniq = [...new Set(lines.filter(Boolean))], map = new Map();
@@ -302,7 +307,9 @@ async function translateLines(lines, sl, tl) {
       const parts = res.text.split("\n");
       if (parts.length !== c.length) throw new Error("découpage");
       c.forEach((l, i) => map.set(l, parts[i].trim()));
-    } catch {
+      noteProvider("Google");
+    } catch (e) {
+      noteProvider("MyMemory (secours)", "Google : " + e.message);
       for (let i = 0; i < c.length; i += 4)   // secours : ligne par ligne, 4 à la fois
         await Promise.all(c.slice(i, i + 4).map(async l => { try { map.set(l, await myMemory(l, sl, tl)); } catch { map.set(l, ""); } }));
     }
@@ -463,8 +470,20 @@ async function showWord(w, btn) {
   $("#wWord").textContent = w; $("#wTr").textContent = "…"; $("#wPos").textContent = "";
   $("#wSave").textContent = "Garder le mot";
   $("#wordBox").classList.add("show");
+  const sl = (state.from || "EN").toLowerCase(), tl = (state.to || "FR").toLowerCase();
+  let res = null;
+  try { res = await google(w.toLowerCase(), sl, tl, true); noteProvider("Google"); }
+  catch (e) {
+    noteProvider("MyMemory (secours)", "Google : " + e.message);
+    try { // secours : MyMemory donne la traduction + d'autres sens trouvés dans sa base
+      const j = await myMemoryFull(w.toLowerCase(), sl, tl);
+      const main = j.responseData?.translatedText || "";
+      const alts = [...new Set((j.matches || []).map(m => (m.translation || "").trim()).filter(t => t && t.toLowerCase() !== main.toLowerCase() && t.length < 40))].slice(0, 5);
+      res = { text: main, dict: alts.length ? [["autres sens", alts]] : null };
+    } catch (e2) { lastError += " · " + e2.message; }
+  }
   try {
-    const res = await google(w.toLowerCase(), state.from.toLowerCase(), state.to.toLowerCase(), true);
+    if (!res || !res.text) throw new Error("vide");
     if (sheet.word !== w) return;
     sheet.wordTr = res.text;
     $("#wTr").textContent = res.text;
@@ -514,7 +533,7 @@ $("#playBtn").onclick = togglePlay;
 $("#btnTr").onclick = () => { document.body.classList.toggle("hide-tr"); LS.hideTr = document.body.classList.contains("hide-tr") ? "1" : ""; };
 $("#btnBook").onclick = () => { renderBook(); $("#book").classList.add("open"); };
 $("#bookClose").onclick = () => $("#book").classList.remove("open");
-$("#btnSettings").onclick = () => $("#settings").classList.add("open");
+$("#btnSettings").onclick = () => { $("#provider").textContent = lastProvider + (lastError ? " — " + lastError : ""); $("#settings").classList.add("open"); };
 $("#btnClose").onclick = () => { $("#settings").classList.remove("open"); poll(); };
 $("#btnLogin").onclick = login;
 $("#btnLogout").onclick = () => { logout(); state.id = null; state.track = null; $("#settings").classList.remove("open"); poll(); };
