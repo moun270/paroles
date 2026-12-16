@@ -12,41 +12,83 @@
 <link rel="apple-touch-icon" href="icon.png">
 <title>Paroles + Traduction</title>
 <style>
-  :root { --bg:#0E0F13; --ink:#F4F4F6; --dim:#8A8D98; --accent:#1ED760; --card:#1A1C22; }
+  :root { --bg:#0E0F13; --ink:#F4F4F6; --dim:#8A8D98; --accent:#1ED760; --card:#1A1C22; --line:#2A2D35;
+    --top: max(env(safe-area-inset-top), 12px); }
+  html.standalone { --top: max(env(safe-area-inset-top), 54px); }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { margin:0; height:100%; background:var(--bg); color:var(--ink);
     font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif; }
   body { display:flex; flex-direction:column; overflow:hidden; }
-  header { padding:calc(env(safe-area-inset-top) + 12px) 16px 12px; display:flex; gap:12px; align-items:center;
-    background:linear-gradient(var(--bg) 70%, transparent); z-index:2; }
+  button { font-family:inherit; cursor:pointer; }
+  header { padding:calc(var(--top) + 8px) 16px 12px; display:flex; gap:10px; align-items:center; background:var(--bg); z-index:2; }
   #cover { width:52px; height:52px; border-radius:8px; background:var(--card); object-fit:cover; flex:none; }
+  #cover:not([src]) { visibility:hidden; width:0; margin-right:-10px; }
   #meta { flex:1; min-width:0; }
   #title { font-size:17px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #artist { font-size:14px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #badge { font-size:12px; font-weight:700; color:var(--bg); background:var(--accent); border-radius:6px; padding:2px 6px; margin-top:4px; display:inline-block; }
-  #badge:empty { display:none; }
-  .icon-btn { flex:none; width:40px; height:40px; border-radius:20px; border:0; background:var(--card); color:var(--ink); font-size:18px; }
-  main { flex:1; overflow-y:auto; padding:30vh 20px 50vh; scroll-behavior:smooth; }
-  .line { padding:10px 0; transition:opacity .3s, transform .3s; opacity:.35; transform-origin:left center; }
-  .line.past { opacity:.25; }
-  .line.active { opacity:1; transform:scale(1.03); }
-  .plain .line { opacity:1; }
+  .tags { margin-top:4px; display:flex; gap:6px; }
+  .tag { font-size:12px; font-weight:700; border-radius:6px; padding:2px 6px; }
+  .tag:empty { display:none; }
+  #badge { color:var(--bg); background:var(--accent); }
+  #paused { color:var(--ink); background:var(--line); }
+  .icon-btn { flex:none; width:40px; height:40px; border-radius:20px; border:0; background:var(--card); color:var(--ink); font-size:17px; }
+  main { flex:1; overflow-y:auto; padding:25vh 20px 45vh; -webkit-overflow-scrolling:touch; }
+  .line { padding:10px 8px; margin:0 -8px; border-radius:12px; transition:opacity .3s, background .2s; opacity:.4; }
+  .line.past { opacity:.3; }
+  .line.active { opacity:1; }
+  .line:active { background:var(--card); }
+  .plain .line, .free .line { opacity:.9; }
+  .free .line.active { opacity:1; background:var(--card); }
   .orig { font-size:24px; font-weight:700; line-height:1.25; }
   .tr { font-size:17px; color:var(--accent); line-height:1.3; margin-top:4px; }
-  body.hide-tr .tr { display:none; }
+  body.hide-tr main .tr { display:none; }
   .note { padding:8px 12px; margin:0 0 16px; border-radius:10px; background:var(--card); color:var(--dim); font-size:14px; }
   #status { text-align:center; color:var(--dim); font-size:17px; padding:0 30px; }
-  footer { padding:8px 16px calc(env(safe-area-inset-bottom) + 8px); display:flex; gap:8px; justify-content:center; align-items:center; color:var(--dim); font-size:13px; }
-  footer button { border:0; background:var(--card); color:var(--ink); border-radius:16px; padding:8px 12px; font-size:14px; }
-  #settings { position:fixed; inset:0; background:var(--bg); z-index:5; padding:calc(env(safe-area-inset-top) + 20px) 20px 40px; overflow-y:auto; display:none; }
-  #settings.open { display:block; }
-  #settings h2 { margin:0 0 12px; }
-  #settings p, #settings li { color:var(--dim); font-size:15px; line-height:1.45; }
-  #settings input { width:100%; font-size:16px; padding:12px; border-radius:10px; border:1px solid #333; background:var(--card); color:var(--ink); }
-  #settings code { background:var(--card); padding:2px 6px; border-radius:6px; color:var(--ink); word-break:break-all; user-select:all; }
+  #follow { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(env(safe-area-inset-bottom) + 76px); z-index:3;
+    border:0; border-radius:20px; padding:10px 16px; background:var(--accent); color:#000; font-weight:700; font-size:15px; display:none; }
+  #follow.show { display:block; }
+  footer { padding:8px 16px calc(env(safe-area-inset-bottom) + 8px); display:flex; gap:10px; justify-content:center; align-items:center; color:var(--dim); font-size:13px; background:var(--bg); }
+  footer .sm { border:0; background:var(--card); color:var(--ink); border-radius:18px; height:36px; padding:0 12px; font-size:14px; }
+  #playBtn { width:52px; height:52px; border-radius:26px; border:0; background:var(--ink); color:var(--bg); font-size:20px; }
+  #offsetLbl { min-width:56px; text-align:center; }
+
+  /* Feuille d'étude */
+  #sheetBg { position:fixed; inset:0; background:#000a; z-index:6; display:none; }
+  #sheetBg.open { display:block; }
+  #sheet { position:absolute; left:0; right:0; bottom:0; max-height:85%; overflow-y:auto; background:#16181D; border-radius:20px 20px 0 0;
+    padding:20px 20px calc(env(safe-area-inset-bottom) + 20px); }
+  #sheet .s-orig { font-size:24px; font-weight:700; line-height:1.3; padding-right:40px; }
+  #sheet .s-tr { font-size:18px; color:var(--accent); margin-top:8px; line-height:1.35; }
+  #sheetClose { position:absolute; top:14px; right:14px; }
+  .label { font-size:13px; color:var(--dim); text-transform:uppercase; letter-spacing:.04em; margin:20px 0 8px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:16px; padding:7px 12px; font-size:16px; }
+  .chip.sel { border-color:var(--accent); color:var(--accent); }
+  #wordBox { margin-top:12px; padding:14px; border-radius:14px; background:var(--card); display:none; }
+  #wordBox.show { display:block; }
+  #wordBox .w { font-size:20px; font-weight:700; }
+  #wordBox .wt { font-size:18px; color:var(--accent); margin-top:2px; }
+  #wordBox .pos { font-size:14px; color:var(--dim); margin-top:8px; line-height:1.4; }
+  .row { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  .act { flex:1; min-width:120px; border:0; border-radius:14px; padding:12px; font-size:15px; font-weight:600; background:var(--line); color:var(--ink); }
+  .act.main { background:var(--accent); color:#000; }
+
+  /* Écrans plein page */
+  .page { position:fixed; inset:0; background:var(--bg); z-index:5; padding:calc(var(--top) + 12px) 20px 40px; overflow-y:auto; display:none; }
+  .page.open { display:block; }
+  .page h2 { margin:0 0 12px; font-size:28px; }
+  .page p, .page li { color:var(--dim); font-size:15px; line-height:1.45; }
+  .page input { width:100%; font-size:16px; padding:12px; border-radius:10px; border:1px solid #333; background:var(--card); color:var(--ink); }
+  .page code { background:var(--card); padding:2px 6px; border-radius:6px; color:var(--ink); word-break:break-all; user-select:all; }
+  .pageHead { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
   .big { width:100%; padding:14px; border-radius:24px; border:0; font-size:17px; font-weight:700; margin-top:14px; }
   .primary { background:var(--accent); color:#000; }
   .secondary { background:var(--card); color:var(--ink); }
+  .card { background:var(--card); border-radius:14px; padding:14px; margin-bottom:10px; position:relative; }
+  .card .f { font-size:18px; font-weight:700; padding-right:36px; }
+  .card .b { font-size:16px; color:var(--accent); margin-top:4px; }
+  .card .src { font-size:13px; color:var(--dim); margin-top:6px; }
+  .card .del { position:absolute; top:10px; right:10px; width:32px; height:32px; border-radius:16px; border:0; background:var(--line); color:var(--ink); }
 </style>
 </head>
 <body>
@@ -55,31 +97,60 @@
   <div id="meta">
     <div id="title">Paroles + Traduction</div>
     <div id="artist">Lance une musique sur Spotify</div>
-    <span id="badge"></span>
+    <div class="tags"><span class="tag" id="badge"></span><span class="tag" id="paused"></span></div>
   </div>
   <button class="icon-btn" id="btnTr" aria-label="Afficher ou masquer la traduction">Aa</button>
+  <button class="icon-btn" id="btnBook" aria-label="Mon carnet">★</button>
   <button class="icon-btn" id="btnSettings" aria-label="Réglages">⚙︎</button>
 </header>
 
 <main id="lyrics"><div id="status">Chargement…</div></main>
+<button id="follow">↓ Revenir à la musique</button>
 
 <footer>
-  <button id="minus" aria-label="Paroles plus tôt">−0,5 s</button>
-  <span id="offsetLbl">Décalage 0 s</span>
-  <button id="plus" aria-label="Paroles plus tard">+0,5 s</button>
+  <button class="sm" id="minus" aria-label="Paroles plus tôt">−0,5 s</button>
+  <button id="playBtn" aria-label="Lecture ou pause">⏸</button>
+  <button class="sm" id="plus" aria-label="Paroles plus tard">+0,5 s</button>
 </footer>
 
-<section id="settings">
-  <h2>Réglages</h2>
-  <p>1. Va sur <b>developer.spotify.com/dashboard</b>, crée une app (cocher « Web API »).</p>
+<div id="sheetBg"><div id="sheet">
+  <button class="icon-btn" id="sheetClose" aria-label="Fermer">✕</button>
+  <div class="s-orig" id="sOrig"></div>
+  <div class="s-tr" id="sTr"></div>
+  <div class="row">
+    <button class="act main" id="sReplay">▶︎ Réécouter</button>
+    <button class="act" id="sSpeak">🔊 Prononcer</button>
+    <button class="act" id="sSave">★ Garder la ligne</button>
+  </div>
+  <div class="label">Touche un mot pour le traduire</div>
+  <div class="chips" id="sWords"></div>
+  <div id="wordBox">
+    <div class="w" id="wWord"></div>
+    <div class="wt" id="wTr"></div>
+    <div class="pos" id="wPos"></div>
+    <div class="row">
+      <button class="act" id="wSpeak">🔊 Prononcer</button>
+      <button class="act" id="wSave">★ Garder le mot</button>
+    </div>
+  </div>
+</div></div>
+
+<section class="page" id="book">
+  <div class="pageHead"><h2>Mon carnet</h2><button class="icon-btn" id="bookClose" aria-label="Fermer">✕</button></div>
+  <div id="bookList"></div>
+</section>
+
+<section class="page" id="settings">
+  <div class="pageHead"><h2>Réglages</h2><button class="icon-btn" id="btnClose" aria-label="Fermer">✕</button></div>
+  <p>1. Sur <b>developer.spotify.com/dashboard</b>, crée une app (cocher « Web API »).</p>
   <p>2. Dans « Redirect URIs », colle exactement cette adresse :</p>
   <p><code id="redirectUri"></code></p>
   <p>3. Copie le <b>Client ID</b> de l'app Spotify ici :</p>
   <input id="clientId" placeholder="Client ID Spotify" autocomplete="off" autocapitalize="off" spellcheck="false">
   <button class="big primary" id="btnLogin">Se connecter à Spotify</button>
   <button class="big secondary" id="btnLogout">Se déconnecter</button>
-  <button class="big secondary" id="btnClose">Fermer</button>
   <p style="margin-top:24px">Anglais → traduit en français. Français → traduit en anglais. Autre langue → traduit en anglais.</p>
+  <p>Touche une ligne pour l'étudier : traduction mot à mot, prononciation, réécoute, et ★ pour la garder dans ton carnet.</p>
 </section>
 
 <script>
@@ -87,8 +158,9 @@
 const $ = s => document.querySelector(s);
 const LS = localStorage;
 const REDIRECT = location.origin + location.pathname;
-const SCOPES = "user-read-currently-playing user-read-playback-state";
+const SCOPES = "user-read-currently-playing user-read-playback-state user-modify-playback-state";
 const POLL_MS = 3000;
+if (navigator.standalone || matchMedia("(display-mode: standalone)").matches) document.documentElement.classList.add("standalone");
 
 /* ---------- Spotify : connexion PKCE (pas de serveur, pas de secret) ---------- */
 function randomHex(n) { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map(b => b.toString(16).padStart(2, "0")).join(""); }
@@ -97,7 +169,7 @@ async function challenge(v) {
   return btoa(String.fromCharCode(...d)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 async function login() {
-  const id = $("#clientId").value.trim();
+  const id = ($("#clientId").value || LS.clientId || "").trim();
   if (!id) { alert("Colle d'abord ton Client ID Spotify."); return; }
   LS.clientId = id;
   const v = randomHex(48); LS.verifier = v;
@@ -112,6 +184,7 @@ async function tokenRequest(body) {
   const j = await r.json();
   LS.access = j.access_token; LS.expires = Date.now() + (j.expires_in - 60) * 1000;
   if (j.refresh_token) LS.refresh = j.refresh_token;
+  if (j.scope) LS.scope = j.scope;
 }
 async function handleRedirect() {
   const q = new URLSearchParams(location.search);
@@ -129,7 +202,36 @@ async function getToken() {
   }
   return null;
 }
-function logout() { ["access", "expires", "refresh", "verifier"].forEach(k => LS.removeItem(k)); }
+function logout() { ["access", "expires", "refresh", "verifier", "scope"].forEach(k => LS.removeItem(k)); }
+const canControl = () => (LS.scope || "").includes("user-modify-playback-state");
+
+/* ---------- Commandes de lecture ---------- */
+async function player(path, method = "PUT") {
+  if (!canControl()) {
+    if (confirm("Pour piloter la musique depuis l'app, il faut te reconnecter une fois à Spotify. Le faire maintenant ?")) login();
+    return false;
+  }
+  const t = await getToken(); if (!t) return false;
+  const r = await fetch("https://api.spotify.com/v1/me/player/" + path, { method, headers: { Authorization: "Bearer " + t } });
+  if (r.status === 404) { alert("Ouvre Spotify sur ton iPhone et lance une musique d'abord."); return false; }
+  if (r.status === 403) { alert("Spotify refuse cette commande (compte Premium nécessaire)."); return false; }
+  setTimeout(poll, 600);
+  return r.ok || r.status === 204;
+}
+async function togglePlay() {
+  const wasPlaying = state.playing;
+  state.progress = position() - offset; state.at = performance.now();
+  if (await player(wasPlaying ? "pause" : "play")) { state.playing = !wasPlaying; showPlaying(); }
+}
+async function replayLine(i) {
+  const L = state.lines[i]; if (!L || !state.synced) return;
+  const ms = Math.max(0, Math.round(L.t - offset - 300));
+  if (await player("seek?position_ms=" + ms)) {
+    if (!state.playing) await player("play");
+    state.progress = ms; state.at = performance.now(); state.playing = true; showPlaying();
+    closeSheet(); setFollow(true);
+  }
+}
 
 /* ---------- Paroles : LRCLIB (gratuit, paroles synchronisées) ---------- */
 function cleanTitle(t) {
@@ -170,11 +272,11 @@ function guessLang(lines) {
   if (fr + en < 5) return "other";
   return fr > en * 1.3 ? "fr" : en > fr * 1.3 ? "en" : "other";
 }
-async function googleTranslate(text, sl, tl) {
-  const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl=${sl}&tl=${tl}&q=` + encodeURIComponent(text));
+async function google(text, sl, tl, dict = false) {
+  const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&dt=t${dict ? "&dt=bd" : ""}&sl=${sl}&tl=${tl}&q=` + encodeURIComponent(text));
   if (!r.ok) throw new Error("traduction " + r.status);
   const j = await r.json();
-  return { text: j[0].map(s => s[0]).join(""), detected: j[2] };
+  return { text: (j[0] || []).map(s => s[0]).join(""), dict: dict ? j[1] : null, detected: j[2] };
 }
 async function myMemory(line, sl, tl) {
   const r = await fetch("https://api.mymemory.translated.net/get?" + new URLSearchParams({ q: line, langpair: `${sl === "auto" ? "en" : sl}|${tl}` }));
@@ -190,7 +292,7 @@ async function translateLines(lines, sl, tl) {
   let detected = null;
   for (const c of chunks) {
     try {
-      const res = await googleTranslate(c.join("\n"), sl, tl);
+      const res = await google(c.join("\n"), sl, tl);
       detected = detected || res.detected;
       const parts = res.text.split("\n");
       if (parts.length !== c.length) throw new Error("découpage");
@@ -213,13 +315,13 @@ async function translateSong(id, lines) {
     res = await translateLines(lines, sl, tl);
   }
   const out = { tr: res.tr, from: (res.detected || sl).toUpperCase(), to: tl.toUpperCase() };
-  try { LS.setItem(key, JSON.stringify(out)); } catch { clearOldCache(); }
+  try { LS.setItem(key, JSON.stringify(out)); } catch { Object.keys(LS).filter(k => k.startsWith("tr:")).forEach(k => LS.removeItem(k)); }
   return out;
 }
-function clearOldCache() { Object.keys(LS).filter(k => k.startsWith("tr:")).forEach(k => LS.removeItem(k)); }
 
 /* ---------- Lecture + affichage synchronisé ---------- */
-const state = { id: null, progress: 0, at: 0, playing: false, lines: [], synced: false, active: -1, loading: 0 };
+const state = { id: null, track: null, progress: 0, at: 0, playing: false, lines: [], synced: false, active: -1, loading: 0,
+  follow: true, from: "EN", to: "FR" };
 let offset = +(LS.offset || 0);
 
 function setStatus(msg) { $("#lyrics").innerHTML = `<div id="status">${msg}</div>`; state.lines = []; state.active = -1; }
@@ -230,9 +332,14 @@ function setHeader(it) {
   if (img) $("#cover").src = img; else $("#cover").removeAttribute("src");
   $("#badge").textContent = "";
 }
+function showPlaying() {
+  $("#paused").textContent = state.track && !state.playing ? "⏸ En pause" : "";
+  $("#playBtn").textContent = state.playing ? "⏸" : "▶︎";
+  $("#lyrics").classList.toggle("free", !state.playing || !state.follow);
+}
 async function loadTrack(it) {
   const ticket = ++state.loading;
-  setHeader(it); setStatus("Recherche des paroles…");
+  state.track = it; setHeader(it); showPlaying(); setStatus("Recherche des paroles…"); setFollow(true);
   try {
     const lyr = await fetchLyrics(it);
     if (ticket !== state.loading) return;
@@ -240,28 +347,35 @@ async function loadTrack(it) {
     let lines, synced = !!lyr.syncedLyrics;
     if (synced) lines = parseLRC(lyr.syncedLyrics);
     else lines = lyr.plainLyrics.split(/\r?\n/).map(text => ({ t: 0, text: text.trim() }));
-    const texts = lines.map(l => l.text);
     setStatus("Traduction…");
-    const tr = await translateSong(it.id, texts);
+    const tr = await translateSong(it.id, lines.map(l => l.text));
     if (ticket !== state.loading) return;
+    state.from = tr.from; state.to = tr.to;
     $("#badge").textContent = `${tr.from} → ${tr.to}`;
     render(lines.map((l, i) => ({ ...l, tr: tr.tr[i] })), synced);
   } catch (e) {
     if (ticket === state.loading) setStatus("Erreur : " + e.message);
   }
 }
-function esc(s) { return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
 function render(lines, synced) {
   state.lines = lines; state.synced = synced; state.active = -1;
   const main = $("#lyrics");
-  main.className = synced ? "" : "plain";
+  main.classList.toggle("plain", !synced);
   main.innerHTML = (synced ? "" : `<div class="note">Paroles non synchronisées pour ce titre : fais défiler toi-même.</div>`) +
     lines.map((l, i) => l.text
       ? `<div class="line" data-i="${i}"><div class="orig">${esc(l.text)}</div><div class="tr">${esc(l.tr || "")}</div></div>`
-      : `<div class="line" data-i="${i}"><div class="orig">♪</div></div>`).join("");
+      : `<div class="line" data-i="${i}" data-empty="1"><div class="orig">♪</div></div>`).join("");
   main.scrollTop = 0;
+  showPlaying();
 }
 function position() { return state.progress + (state.playing ? performance.now() - state.at : 0) + offset; }
+function scrollToActive(smooth) {
+  const el = document.querySelector(`.line[data-i="${Math.max(state.active, 0)}"]`);
+  if (!el) return;
+  const main = $("#lyrics");
+  main.scrollTo({ top: el.offsetTop - main.clientHeight * 0.38, behavior: smooth ? "smooth" : "auto" });
+}
 function tick() {
   if (state.synced && state.lines.length) {
     const pos = position(), L = state.lines;
@@ -270,12 +384,21 @@ function tick() {
     if (idx !== state.active) {
       state.active = idx;
       document.querySelectorAll(".line").forEach((el, i) => { el.classList.toggle("active", i === idx); el.classList.toggle("past", i < idx); });
-      const el = document.querySelector(`.line[data-i="${Math.max(idx, 0)}"]`);
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (state.follow && state.playing) scrollToActive(true);
     }
   }
   requestAnimationFrame(tick);
 }
+
+/* Défilement libre : dès que tu touches les paroles, l'app arrête de suivre la musique. */
+function setFollow(on) {
+  state.follow = on;
+  $("#follow").classList.toggle("show", !on && state.synced && state.lines.length > 0);
+  showPlaying();
+  if (on) scrollToActive(true);
+}
+["touchstart", "wheel"].forEach(ev => $("#lyrics").addEventListener(ev, () => { if (state.follow && state.synced) setFollow(false); }, { passive: true }));
+$("#follow").onclick = () => setFollow(true);
 
 let pollTimer = null, backoffUntil = 0;
 async function poll() {
@@ -283,30 +406,110 @@ async function poll() {
   pollTimer = setTimeout(poll, POLL_MS);
   if (document.hidden || Date.now() < backoffUntil) return;
   const token = await getToken();
-  if (!token) { setHeader(null); setStatus("Ouvre les réglages ⚙︎ pour connecter Spotify."); clearTimeout(pollTimer); return; }
+  if (!token) { state.track = null; setHeader(null); setStatus("Ouvre les réglages ⚙︎ pour connecter Spotify."); clearTimeout(pollTimer); return; }
   try {
     const r = await fetch("https://api.spotify.com/v1/me/player/currently-playing?additional_types=track", { headers: { Authorization: "Bearer " + token } });
-    if (r.status === 204) { if (state.id !== "none") { state.id = "none"; state.loading++; setHeader(null); setStatus("Rien en lecture sur Spotify."); } return; }
+    if (r.status === 204) { // en pause depuis un moment, ou Spotify fermé : on garde la chanson affichée
+      if (state.track) { if (state.playing) { state.progress = position() - offset; state.at = performance.now(); state.playing = false; showPlaying(); } }
+      else if (state.id !== "none") { state.id = "none"; setStatus("Rien en lecture sur Spotify. Lance une musique 🎵"); }
+      return;
+    }
     if (r.status === 401) { LS.expires = 0; return; }
     if (r.status === 429) { backoffUntil = Date.now() + 1000 * (+r.headers.get("Retry-After") || 10); return; }
     if (r.status === 403) { setStatus("Spotify refuse l'accès. Vérifie que ton compte est ajouté dans « User Management » de ton app Spotify."); return; }
     if (!r.ok) return;
     const j = await r.json(), it = j.item;
-    if (!it || j.currently_playing_type !== "track") { if (state.id !== "none") { state.id = "none"; state.loading++; setHeader(null); setStatus("Pas de musique en cours (podcast ou pub ?)."); } return; }
-    state.progress = j.progress_ms; state.at = performance.now(); state.playing = j.is_playing;
+    if (!it || j.currently_playing_type !== "track") { // pub ou podcast : on garde la dernière chanson
+      if (state.track) { state.playing = false; showPlaying(); }
+      return;
+    }
+    state.progress = j.progress_ms; state.at = performance.now();
+    if (state.playing !== j.is_playing) { state.playing = j.is_playing; showPlaying(); }
     if (it.id !== state.id) { state.id = it.id; loadTrack(it); }
   } catch { /* réseau coupé : on réessaie au prochain tour */ }
 }
 
+/* ---------- Feuille d'étude d'une ligne ---------- */
+const sheet = { i: -1, word: null, wordTr: "" };
+const speechLang = code => ({ EN: "en-US", FR: "fr-FR", ES: "es-ES", DE: "de-DE", IT: "it-IT", PT: "pt-PT" })[code] || "en-US";
+function speak(text, lang) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); u.lang = lang; u.rate = 0.85;
+  speechSynthesis.speak(u);
+}
+function openSheet(i) {
+  const L = state.lines[i]; if (!L || !L.text) return;
+  sheet.i = i; sheet.word = null;
+  $("#sOrig").textContent = L.text; $("#sTr").textContent = L.tr || "";
+  $("#sReplay").style.display = state.synced ? "" : "none";
+  const words = [...new Set(L.text.split(/\s+/).map(w => w.replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu, "")).filter(Boolean))];
+  $("#sWords").innerHTML = words.map(w => `<button class="chip" data-w="${esc(w)}">${esc(w)}</button>`).join("");
+  $("#wordBox").classList.remove("show");
+  $("#sSave").textContent = "★ Garder la ligne";
+  $("#sheetBg").classList.add("open");
+}
+function closeSheet() { $("#sheetBg").classList.remove("open"); speechSynthesis?.cancel?.(); }
+async function showWord(w, btn) {
+  document.querySelectorAll(".chip").forEach(c => c.classList.toggle("sel", c === btn));
+  sheet.word = w; sheet.wordTr = "";
+  $("#wWord").textContent = w; $("#wTr").textContent = "…"; $("#wPos").textContent = "";
+  $("#wSave").textContent = "★ Garder le mot";
+  $("#wordBox").classList.add("show");
+  try {
+    const res = await google(w.toLowerCase(), state.from.toLowerCase(), state.to.toLowerCase(), true);
+    if (sheet.word !== w) return;
+    sheet.wordTr = res.text;
+    $("#wTr").textContent = res.text;
+    const POS = { noun: "nom", verb: "verbe", adjective: "adjectif", adverb: "adverbe", pronoun: "pronom", preposition: "préposition",
+      conjunction: "conjonction", interjection: "interjection", article: "article", nom: "nom", verbe: "verbe", adjectif: "adjectif", adverbe: "adverbe" };
+    $("#wPos").innerHTML = (res.dict || []).slice(0, 3).map(d => `<b>${esc(POS[d[0]] || d[0])}</b> : ${esc((d[1] || []).slice(0, 5).join(", "))}`).join("<br>");
+  } catch { if (sheet.word === w) $("#wTr").textContent = "Traduction indisponible"; }
+}
+$("#lyrics").addEventListener("click", e => { const el = e.target.closest(".line"); if (el && !el.dataset.empty) openSheet(+el.dataset.i); });
+$("#sWords").addEventListener("click", e => { const b = e.target.closest(".chip"); if (b) showWord(b.dataset.w, b); });
+$("#sheetBg").addEventListener("click", e => { if (e.target.id === "sheetBg") closeSheet(); });
+$("#sheetClose").onclick = closeSheet;
+$("#sReplay").onclick = () => replayLine(sheet.i);
+$("#sSpeak").onclick = () => speak(state.lines[sheet.i]?.text || "", speechLang(state.from));
+$("#wSpeak").onclick = () => sheet.word && speak(sheet.word, speechLang(state.from));
+$("#sSave").onclick = () => { const L = state.lines[sheet.i]; if (L) { addToBook(L.text, L.tr); $("#sSave").textContent = "✓ Gardée"; } };
+$("#wSave").onclick = () => { if (sheet.word) { addToBook(sheet.word, sheet.wordTr); $("#wSave").textContent = "✓ Gardé"; } };
+
+/* ---------- Carnet ---------- */
+function getBook() { try { return JSON.parse(LS.book || "[]"); } catch { return []; } }
+function addToBook(front, back) {
+  const b = getBook();
+  if (b.some(x => x.front === front)) return;
+  b.unshift({ front, back: back || "", song: state.track ? `${state.track.name} · ${state.track.artists[0]?.name || ""}` : "", lang: state.from, at: Date.now() });
+  LS.book = JSON.stringify(b);
+}
+function renderBook() {
+  const b = getBook();
+  $("#bookList").innerHTML = b.length ? b.map((x, i) => `<div class="card">
+      <div class="f">${esc(x.front)}</div><div class="b">${esc(x.back)}</div>
+      ${x.song ? `<div class="src">${esc(x.song)}</div>` : ""}
+      <button class="del" data-i="${i}" aria-label="Supprimer">✕</button></div>`).join("")
+    : `<p>Ton carnet est vide. Touche une ligne des paroles, puis ★ pour garder une ligne ou un mot.</p>`;
+}
+$("#bookList").addEventListener("click", e => {
+  const d = e.target.closest(".del");
+  if (d) { const b = getBook(); b.splice(+d.dataset.i, 1); LS.book = JSON.stringify(b); renderBook(); return; }
+  const c = e.target.closest(".card"); if (c) speak(c.querySelector(".f").textContent, speechLang(getBook()[[...c.parentNode.children].indexOf(c)]?.lang || "EN"));
+});
+
 /* ---------- Boutons ---------- */
-function showOffset() { $("#offsetLbl").textContent = "Décalage " + (offset / 1000).toLocaleString("fr-FR") + " s"; }
-$("#minus").onclick = () => { offset -= 500; LS.offset = offset; state.active = -2; showOffset(); };
-$("#plus").onclick = () => { offset += 500; LS.offset = offset; state.active = -2; showOffset(); };
+function shiftOffset(d) { offset += d; LS.offset = offset; state.active = -2; $("#minus").title = $("#plus").title = "Décalage " + offset / 1000 + " s"; }
+$("#minus").onclick = () => shiftOffset(-500);
+$("#plus").onclick = () => shiftOffset(500);
+$("#playBtn").onclick = togglePlay;
 $("#btnTr").onclick = () => { document.body.classList.toggle("hide-tr"); LS.hideTr = document.body.classList.contains("hide-tr") ? "1" : ""; };
+$("#btnBook").onclick = () => { renderBook(); $("#book").classList.add("open"); };
+$("#bookClose").onclick = () => $("#book").classList.remove("open");
 $("#btnSettings").onclick = () => $("#settings").classList.add("open");
 $("#btnClose").onclick = () => { $("#settings").classList.remove("open"); poll(); };
 $("#btnLogin").onclick = login;
-$("#btnLogout").onclick = () => { logout(); state.id = null; $("#settings").classList.remove("open"); poll(); };
+$("#btnLogout").onclick = () => { logout(); state.id = null; state.track = null; $("#settings").classList.remove("open"); poll(); };
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { poll(); keepAwake(); } });
 
 let wakeLock = null;
@@ -316,7 +519,6 @@ async function keepAwake() { try { if ("wakeLock" in navigator && !wakeLock) { w
   $("#redirectUri").textContent = REDIRECT;
   $("#clientId").value = LS.clientId || "";
   if (LS.hideTr) document.body.classList.add("hide-tr");
-  showOffset();
   try { await handleRedirect(); } catch (e) { alert(e.message); }
   if (!LS.refresh && !LS.access) $("#settings").classList.add("open");
   keepAwake();
