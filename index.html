@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Paroles">
+<meta name="theme-color" content="#0E0F13">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Paroles + Traduction</title>
+<style>
+  :root { --bg:#0E0F13; --ink:#F4F4F6; --dim:#8A8D98; --accent:#1ED760; --card:#1A1C22; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif; }
+  body { display:flex; flex-direction:column; overflow:hidden; }
+  header { padding:calc(env(safe-area-inset-top) + 12px) 16px 12px; display:flex; gap:12px; align-items:center;
+    background:linear-gradient(var(--bg) 70%, transparent); z-index:2; }
+  #cover { width:52px; height:52px; border-radius:8px; background:var(--card); object-fit:cover; flex:none; }
+  #meta { flex:1; min-width:0; }
+  #title { font-size:17px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #artist { font-size:14px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #badge { font-size:12px; font-weight:700; color:var(--bg); background:var(--accent); border-radius:6px; padding:2px 6px; margin-top:4px; display:inline-block; }
+  #badge:empty { display:none; }
+  .icon-btn { flex:none; width:40px; height:40px; border-radius:20px; border:0; background:var(--card); color:var(--ink); font-size:18px; }
+  main { flex:1; overflow-y:auto; padding:30vh 20px 50vh; scroll-behavior:smooth; }
+  .line { padding:10px 0; transition:opacity .3s, transform .3s; opacity:.35; transform-origin:left center; }
+  .line.past { opacity:.25; }
+  .line.active { opacity:1; transform:scale(1.03); }
+  .plain .line { opacity:1; }
+  .orig { font-size:24px; font-weight:700; line-height:1.25; }
+  .tr { font-size:17px; color:var(--accent); line-height:1.3; margin-top:4px; }
+  body.hide-tr .tr { display:none; }
+  .note { padding:8px 12px; margin:0 0 16px; border-radius:10px; background:var(--card); color:var(--dim); font-size:14px; }
+  #status { text-align:center; color:var(--dim); font-size:17px; padding:0 30px; }
+  footer { padding:8px 16px calc(env(safe-area-inset-bottom) + 8px); display:flex; gap:8px; justify-content:center; align-items:center; color:var(--dim); font-size:13px; }
+  footer button { border:0; background:var(--card); color:var(--ink); border-radius:16px; padding:8px 12px; font-size:14px; }
+  #settings { position:fixed; inset:0; background:var(--bg); z-index:5; padding:calc(env(safe-area-inset-top) + 20px) 20px 40px; overflow-y:auto; display:none; }
+  #settings.open { display:block; }
+  #settings h2 { margin:0 0 12px; }
+  #settings p, #settings li { color:var(--dim); font-size:15px; line-height:1.45; }
+  #settings input { width:100%; font-size:16px; padding:12px; border-radius:10px; border:1px solid #333; background:var(--card); color:var(--ink); }
+  #settings code { background:var(--card); padding:2px 6px; border-radius:6px; color:var(--ink); word-break:break-all; user-select:all; }
+  .big { width:100%; padding:14px; border-radius:24px; border:0; font-size:17px; font-weight:700; margin-top:14px; }
+  .primary { background:var(--accent); color:#000; }
+  .secondary { background:var(--card); color:var(--ink); }
+</style>
+</head>
+<body>
+<header>
+  <img id="cover" alt="">
+  <div id="meta">
+    <div id="title">Paroles + Traduction</div>
+    <div id="artist">Lance une musique sur Spotify</div>
+    <span id="badge"></span>
+  </div>
+  <button class="icon-btn" id="btnTr" aria-label="Afficher ou masquer la traduction">Aa</button>
+  <button class="icon-btn" id="btnSettings" aria-label="Réglages">⚙︎</button>
+</header>
+
+<main id="lyrics"><div id="status">Chargement…</div></main>
+
+<footer>
+  <button id="minus" aria-label="Paroles plus tôt">−0,5 s</button>
+  <span id="offsetLbl">Décalage 0 s</span>
+  <button id="plus" aria-label="Paroles plus tard">+0,5 s</button>
+</footer>
+
+<section id="settings">
+  <h2>Réglages</h2>
+  <p>1. Va sur <b>developer.spotify.com/dashboard</b>, crée une app (cocher « Web API »).</p>
+  <p>2. Dans « Redirect URIs », colle exactement cette adresse :</p>
+  <p><code id="redirectUri"></code></p>
+  <p>3. Copie le <b>Client ID</b> de l'app Spotify ici :</p>
+  <input id="clientId" placeholder="Client ID Spotify" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <button class="big primary" id="btnLogin">Se connecter à Spotify</button>
+  <button class="big secondary" id="btnLogout">Se déconnecter</button>
+  <button class="big secondary" id="btnClose">Fermer</button>
+  <p style="margin-top:24px">Anglais → traduit en français. Français → traduit en anglais. Autre langue → traduit en anglais.</p>
+</section>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const LS = localStorage;
+const REDIRECT = location.origin + location.pathname;
+const SCOPES = "user-read-currently-playing user-read-playback-state";
+const POLL_MS = 3000;
+
+/* ---------- Spotify : connexion PKCE (pas de serveur, pas de secret) ---------- */
+function randomHex(n) { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map(b => b.toString(16).padStart(2, "0")).join(""); }
+async function challenge(v) {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)));
+  return btoa(String.fromCharCode(...d)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+async function login() {
+  const id = $("#clientId").value.trim();
+  if (!id) { alert("Colle d'abord ton Client ID Spotify."); return; }
+  LS.clientId = id;
+  const v = randomHex(48); LS.verifier = v;
+  const p = new URLSearchParams({ client_id: id, response_type: "code", redirect_uri: REDIRECT, scope: SCOPES,
+    code_challenge_method: "S256", code_challenge: await challenge(v) });
+  location.href = "https://accounts.spotify.com/authorize?" + p;
+}
+async function tokenRequest(body) {
+  const r = await fetch("https://accounts.spotify.com/api/token", { method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body) });
+  if (!r.ok) throw new Error("Connexion Spotify refusée (" + r.status + ")");
+  const j = await r.json();
+  LS.access = j.access_token; LS.expires = Date.now() + (j.expires_in - 60) * 1000;
+  if (j.refresh_token) LS.refresh = j.refresh_token;
+}
+async function handleRedirect() {
+  const q = new URLSearchParams(location.search);
+  if (q.get("error")) { history.replaceState(null, "", REDIRECT); throw new Error("Connexion annulée"); }
+  const code = q.get("code");
+  if (!code) return;
+  history.replaceState(null, "", REDIRECT);
+  await tokenRequest({ grant_type: "authorization_code", code, redirect_uri: REDIRECT, client_id: LS.clientId, code_verifier: LS.verifier });
+}
+async function getToken() {
+  if (LS.access && Date.now() < +LS.expires) return LS.access;
+  if (LS.refresh && LS.clientId) {
+    try { await tokenRequest({ grant_type: "refresh_token", refresh_token: LS.refresh, client_id: LS.clientId }); return LS.access; }
+    catch { logout(); }
+  }
+  return null;
+}
+function logout() { ["access", "expires", "refresh", "verifier"].forEach(k => LS.removeItem(k)); }
+
+/* ---------- Paroles : LRCLIB (gratuit, paroles synchronisées) ---------- */
+function cleanTitle(t) {
+  return t.replace(/\s*[-–]\s*(remaster|live|radio|single|mono|stereo|version|edit|\d{4}).*$/i, "")
+          .replace(/\s*[(\[](feat|ft|with|remaster|live|radio|version|edit)[^)\]]*[)\]]/gi, "").trim();
+}
+async function fetchLyrics(it) {
+  const artist = it.artists[0]?.name || "", dur = Math.round(it.duration_ms / 1000);
+  try {
+    const r = await fetch("https://lrclib.net/api/get?" + new URLSearchParams({ artist_name: artist, track_name: it.name, album_name: it.album?.name || "", duration: dur }));
+    if (r.ok) { const j = await r.json(); if (j.syncedLyrics || j.plainLyrics) return j; }
+  } catch {}
+  const r = await fetch("https://lrclib.net/api/search?" + new URLSearchParams({ track_name: cleanTitle(it.name), artist_name: artist }));
+  if (!r.ok) return null;
+  const list = (await r.json()).filter(x => !x.instrumental && (x.syncedLyrics || x.plainLyrics));
+  list.sort((a, b) => (!!b.syncedLyrics - !!a.syncedLyrics) || (Math.abs(a.duration - dur) - Math.abs(b.duration - dur)));
+  const best = list[0];
+  if (best && best.syncedLyrics && Math.abs(best.duration - dur) > 4) best.syncedLyrics = null; // mauvaise version : pas de synchro
+  return best || null;
+}
+function parseLRC(text) {
+  const out = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const tags = [...raw.matchAll(/\[(\d+):(\d+(?:[.:]\d+)?)\]/g)];
+    if (!tags.length) continue;
+    const words = raw.replace(/\[[^\]]*\]/g, "").trim();
+    for (const m of tags) out.push({ t: (+m[1] * 60 + parseFloat(m[2].replace(":", "."))) * 1000, text: words });
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+
+/* ---------- Langue + traduction ---------- */
+const FR_WORDS = new Set("je tu il elle nous vous ils elles le la les un une des du de et est pas que qui dans pour sur mais avec ce cette mon ma mes ton ta tes son sa ses on y en au aux moi toi lui suis es sont ai as avons ne plus tout comme quand c'est j'ai".split(" "));
+const EN_WORDS = new Set("i you he she we they the a an and is are was not that who in for on but with this my your his her me him it be do don't i'm you're can will just love oh yeah all so to of what when".split(" "));
+function guessLang(lines) {
+  let fr = 0, en = 0;
+  for (const w of lines.join(" ").toLowerCase().split(/[^a-zà-ÿ']+/)) { if (FR_WORDS.has(w)) fr++; if (EN_WORDS.has(w)) en++; }
+  if (fr + en < 5) return "other";
+  return fr > en * 1.3 ? "fr" : en > fr * 1.3 ? "en" : "other";
+}
+async function googleTranslate(text, sl, tl) {
+  const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl=${sl}&tl=${tl}&q=` + encodeURIComponent(text));
+  if (!r.ok) throw new Error("traduction " + r.status);
+  const j = await r.json();
+  return { text: j[0].map(s => s[0]).join(""), detected: j[2] };
+}
+async function myMemory(line, sl, tl) {
+  const r = await fetch("https://api.mymemory.translated.net/get?" + new URLSearchParams({ q: line, langpair: `${sl === "auto" ? "en" : sl}|${tl}` }));
+  const j = await r.json();
+  return j.responseData?.translatedText || "";
+}
+// Traduit chaque ligne une seule fois (les refrains répétés ne coûtent rien).
+async function translateLines(lines, sl, tl) {
+  const uniq = [...new Set(lines.filter(Boolean))], map = new Map();
+  const chunks = []; let cur = [];
+  for (const l of uniq) { if (cur.join("\n").length + l.length > 1500) { chunks.push(cur); cur = []; } cur.push(l); }
+  if (cur.length) chunks.push(cur);
+  let detected = null;
+  for (const c of chunks) {
+    try {
+      const res = await googleTranslate(c.join("\n"), sl, tl);
+      detected = detected || res.detected;
+      const parts = res.text.split("\n");
+      if (parts.length !== c.length) throw new Error("découpage");
+      c.forEach((l, i) => map.set(l, parts[i].trim()));
+    } catch {
+      for (let i = 0; i < c.length; i += 4)   // secours : ligne par ligne, 4 à la fois
+        await Promise.all(c.slice(i, i + 4).map(async l => { try { map.set(l, await myMemory(l, sl, tl)); } catch { map.set(l, ""); } }));
+    }
+  }
+  return { tr: lines.map(l => map.get(l) || ""), detected };
+}
+async function translateSong(id, lines) {
+  const key = "tr:" + id;
+  try { const c = JSON.parse(LS.getItem(key)); if (c && c.tr.length === lines.length) return c; } catch {}
+  const g = guessLang(lines);
+  let tl = g === "en" ? "fr" : "en", sl = g === "other" ? "auto" : g;
+  let res = await translateLines(lines, sl, tl);
+  if (res.detected === tl) { // la détection locale s'est trompée : on inverse
+    sl = tl; tl = tl === "fr" ? "en" : "fr";
+    res = await translateLines(lines, sl, tl);
+  }
+  const out = { tr: res.tr, from: (res.detected || sl).toUpperCase(), to: tl.toUpperCase() };
+  try { LS.setItem(key, JSON.stringify(out)); } catch { clearOldCache(); }
+  return out;
+}
+function clearOldCache() { Object.keys(LS).filter(k => k.startsWith("tr:")).forEach(k => LS.removeItem(k)); }
+
+/* ---------- Lecture + affichage synchronisé ---------- */
+const state = { id: null, progress: 0, at: 0, playing: false, lines: [], synced: false, active: -1, loading: 0 };
+let offset = +(LS.offset || 0);
+
+function setStatus(msg) { $("#lyrics").innerHTML = `<div id="status">${msg}</div>`; state.lines = []; state.active = -1; }
+function setHeader(it) {
+  $("#title").textContent = it ? it.name : "Paroles + Traduction";
+  $("#artist").textContent = it ? it.artists.map(a => a.name).join(", ") : "Lance une musique sur Spotify";
+  const img = it?.album?.images?.slice(-2)[0]?.url;
+  if (img) $("#cover").src = img; else $("#cover").removeAttribute("src");
+  $("#badge").textContent = "";
+}
+async function loadTrack(it) {
+  const ticket = ++state.loading;
+  setHeader(it); setStatus("Recherche des paroles…");
+  try {
+    const lyr = await fetchLyrics(it);
+    if (ticket !== state.loading) return;
+    if (!lyr) { setStatus("Paroles introuvables pour ce titre 😕"); return; }
+    let lines, synced = !!lyr.syncedLyrics;
+    if (synced) lines = parseLRC(lyr.syncedLyrics);
+    else lines = lyr.plainLyrics.split(/\r?\n/).map(text => ({ t: 0, text: text.trim() }));
+    const texts = lines.map(l => l.text);
+    setStatus("Traduction…");
+    const tr = await translateSong(it.id, texts);
+    if (ticket !== state.loading) return;
+    $("#badge").textContent = `${tr.from} → ${tr.to}`;
+    render(lines.map((l, i) => ({ ...l, tr: tr.tr[i] })), synced);
+  } catch (e) {
+    if (ticket === state.loading) setStatus("Erreur : " + e.message);
+  }
+}
+function esc(s) { return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+function render(lines, synced) {
+  state.lines = lines; state.synced = synced; state.active = -1;
+  const main = $("#lyrics");
+  main.className = synced ? "" : "plain";
+  main.innerHTML = (synced ? "" : `<div class="note">Paroles non synchronisées pour ce titre : fais défiler toi-même.</div>`) +
+    lines.map((l, i) => l.text
+      ? `<div class="line" data-i="${i}"><div class="orig">${esc(l.text)}</div><div class="tr">${esc(l.tr || "")}</div></div>`
+      : `<div class="line" data-i="${i}"><div class="orig">♪</div></div>`).join("");
+  main.scrollTop = 0;
+}
+function position() { return state.progress + (state.playing ? performance.now() - state.at : 0) + offset; }
+function tick() {
+  if (state.synced && state.lines.length) {
+    const pos = position(), L = state.lines;
+    let lo = 0, hi = L.length - 1, idx = -1;
+    while (lo <= hi) { const m = (lo + hi) >> 1; if (L[m].t <= pos) { idx = m; lo = m + 1; } else hi = m - 1; }
+    if (idx !== state.active) {
+      state.active = idx;
+      document.querySelectorAll(".line").forEach((el, i) => { el.classList.toggle("active", i === idx); el.classList.toggle("past", i < idx); });
+      const el = document.querySelector(`.line[data-i="${Math.max(idx, 0)}"]`);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
+let pollTimer = null, backoffUntil = 0;
+async function poll() {
+  clearTimeout(pollTimer);
+  pollTimer = setTimeout(poll, POLL_MS);
+  if (document.hidden || Date.now() < backoffUntil) return;
+  const token = await getToken();
+  if (!token) { setHeader(null); setStatus("Ouvre les réglages ⚙︎ pour connecter Spotify."); clearTimeout(pollTimer); return; }
+  try {
+    const r = await fetch("https://api.spotify.com/v1/me/player/currently-playing?additional_types=track", { headers: { Authorization: "Bearer " + token } });
+    if (r.status === 204) { if (state.id !== "none") { state.id = "none"; state.loading++; setHeader(null); setStatus("Rien en lecture sur Spotify."); } return; }
+    if (r.status === 401) { LS.expires = 0; return; }
+    if (r.status === 429) { backoffUntil = Date.now() + 1000 * (+r.headers.get("Retry-After") || 10); return; }
+    if (r.status === 403) { setStatus("Spotify refuse l'accès. Vérifie que ton compte est ajouté dans « User Management » de ton app Spotify."); return; }
+    if (!r.ok) return;
+    const j = await r.json(), it = j.item;
+    if (!it || j.currently_playing_type !== "track") { if (state.id !== "none") { state.id = "none"; state.loading++; setHeader(null); setStatus("Pas de musique en cours (podcast ou pub ?)."); } return; }
+    state.progress = j.progress_ms; state.at = performance.now(); state.playing = j.is_playing;
+    if (it.id !== state.id) { state.id = it.id; loadTrack(it); }
+  } catch { /* réseau coupé : on réessaie au prochain tour */ }
+}
+
+/* ---------- Boutons ---------- */
+function showOffset() { $("#offsetLbl").textContent = "Décalage " + (offset / 1000).toLocaleString("fr-FR") + " s"; }
+$("#minus").onclick = () => { offset -= 500; LS.offset = offset; state.active = -2; showOffset(); };
+$("#plus").onclick = () => { offset += 500; LS.offset = offset; state.active = -2; showOffset(); };
+$("#btnTr").onclick = () => { document.body.classList.toggle("hide-tr"); LS.hideTr = document.body.classList.contains("hide-tr") ? "1" : ""; };
+$("#btnSettings").onclick = () => $("#settings").classList.add("open");
+$("#btnClose").onclick = () => { $("#settings").classList.remove("open"); poll(); };
+$("#btnLogin").onclick = login;
+$("#btnLogout").onclick = () => { logout(); state.id = null; $("#settings").classList.remove("open"); poll(); };
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { poll(); keepAwake(); } });
+
+let wakeLock = null;
+async function keepAwake() { try { if ("wakeLock" in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.onrelease = () => wakeLock = null; } } catch {} }
+
+(async function start() {
+  $("#redirectUri").textContent = REDIRECT;
+  $("#clientId").value = LS.clientId || "";
+  if (LS.hideTr) document.body.classList.add("hide-tr");
+  showOffset();
+  try { await handleRedirect(); } catch (e) { alert(e.message); }
+  if (!LS.refresh && !LS.access) $("#settings").classList.add("open");
+  keepAwake();
+  requestAnimationFrame(tick);
+  poll();
+})();
+</script>
+</body>
+</html>
