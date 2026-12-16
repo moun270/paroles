@@ -119,8 +119,6 @@
   <div class="s-orig" id="sOrig"></div>
   <div class="s-tr" id="sTr"></div>
   <div class="row">
-    <button class="act main" id="sReplay">Réécouter</button>
-    <button class="act" id="sSpeak">Prononcer</button>
     <button class="act" id="sSave">Garder la ligne</button>
   </div>
   <div class="label">Touche un mot pour le traduire</div>
@@ -130,7 +128,6 @@
     <div class="wt" id="wTr"></div>
     <div class="pos" id="wPos"></div>
     <div class="row">
-      <button class="act" id="wSpeak">Prononcer</button>
       <button class="act" id="wSave">Garder le mot</button>
     </div>
   </div>
@@ -151,11 +148,11 @@
   <button class="big primary" id="btnLogin">Se connecter à Spotify</button>
   <button class="big secondary" id="btnLogout">Se déconnecter</button>
   <p style="margin-top:24px">Anglais → traduit en français. Français → traduit en anglais. Autre langue → traduit en anglais.</p>
-  <p>Touche une ligne pour l'étudier : traduction mot à mot, prononciation, réécoute, et « Garder » pour l'ajouter à ton carnet.</p>
+  <p>Touche une ligne pour l'étudier : traduction mot à mot et « Garder » pour l'ajouter à ton carnet.</p>
   <h2 style="font-size:20px;margin-top:28px">Synchronisation</h2>
   <p>Si les paroles arrivent en avance ou en retard sur la voix (rare), décale-les ici.</p>
   <div class="sync"><button id="minus">Plus tôt</button><span id="offsetLbl">0 s</span><button id="plus">Plus tard</button></div>
-  <p style="margin-top:28px;font-size:13px">Version 4 · Traduction : <span id="provider"></span></p>
+  <p style="margin-top:28px;font-size:13px">Version 5 · Traduction : <span id="provider"></span></p>
 </section>
 
 <script>
@@ -456,7 +453,6 @@ function openSheet(i) {
   const L = state.lines[i]; if (!L || !L.text) return;
   sheet.i = i; sheet.word = null;
   $("#sOrig").textContent = L.text; $("#sTr").textContent = L.tr || "";
-  $("#sReplay").style.display = state.synced ? "" : "none";
   const words = [...new Set(L.text.split(/\s+/).map(w => w.replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu, "")).filter(Boolean))];
   $("#sWords").innerHTML = words.map(w => `<button class="chip" data-w="${esc(w)}">${esc(w)}</button>`).join("");
   $("#wordBox").classList.remove("show");
@@ -496,9 +492,6 @@ $("#lyrics").addEventListener("click", e => { const el = e.target.closest(".line
 $("#sWords").addEventListener("click", e => { const b = e.target.closest(".chip"); if (b) showWord(b.dataset.w, b); });
 $("#sheetBg").addEventListener("click", e => { if (e.target.id === "sheetBg") closeSheet(); });
 $("#sheetClose").onclick = closeSheet;
-$("#sReplay").onclick = () => replayLine(sheet.i);
-$("#sSpeak").onclick = () => speak(state.lines[sheet.i]?.text || "", speechLang(state.from));
-$("#wSpeak").onclick = () => sheet.word && speak(sheet.word, speechLang(state.from));
 $("#sSave").onclick = () => { const L = state.lines[sheet.i]; if (L) { addToBook(L.text, L.tr); $("#sSave").textContent = "Gardée ✓"; } };
 $("#wSave").onclick = () => { if (sheet.word) { addToBook(sheet.word, sheet.wordTr); $("#wSave").textContent = "Gardé ✓"; } };
 
